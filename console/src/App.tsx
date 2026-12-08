@@ -28,6 +28,10 @@ import {
   resultDisplaySrc,
   revokeResultDisplaySrcs,
 } from "./imageBlob";
+import {
+  prepareUploadImage,
+  shouldSuggestMultipart,
+} from "./prepareUploadImage";
 import type { PackReferencesInput } from "./referencePack";
 import type { ApiResponse, EditParams, GenerationParams, ImageResult } from "./types";
 
@@ -65,6 +69,7 @@ export default function App() {
   const [rawResponse, setRawResponse] = useState<string>("");
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [saveHint, setSaveHint] = useState<string | null>(null);
+  const [editUploadHint, setEditUploadHint] = useState<string | null>(null);
   const [resultDisplay, setResultDisplay] = useState<ResultDisplaySrc[]>([]);
   const [preview, setPreview] = useState<{ src: string; index: number } | null>(null);
 
@@ -201,7 +206,8 @@ export default function App() {
         } else {
           const urlLines = editExtra.imageUrls.split("\n").map((l) => l.trim()).filter(Boolean);
           const urls: string[] = [];
-          for (const f of editExtra.files) {
+          for (const raw of editExtra.files) {
+            const f = await prepareUploadImage(raw);
             urls.push(await fileToDataUri(f));
           }
           for (const line of urlLines) {
@@ -239,7 +245,12 @@ export default function App() {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "请求失败");
+      const msg = e instanceof Error ? e.message : "请求失败";
+      setError(
+        msg.includes("无法读取图片")
+          ? `${msg}。iPhone 可在「设置 → 相机 → 格式」选「兼容性最佳」，或开启大文件直传。`
+          : msg
+      );
     } finally {
       setLoading(false);
     }
@@ -293,10 +304,16 @@ export default function App() {
 
   const onPickFiles = (files: FileList | null) => {
     if (!files?.length) return;
-    setEditExtra((s) => ({
-      ...s,
-      files: [...s.files, ...Array.from(files)].slice(0, 16),
-    }));
+    const picked = Array.from(files);
+    setEditExtra((s) => {
+      const next = [...s.files, ...picked].slice(0, 16);
+      if (shouldSuggestMultipart(next) && !s.useMultipart) {
+        setEditUploadHint("参考图较大，建议在下方开启「大文件直传」，否则手机/线上可能提交失败。");
+      } else {
+        setEditUploadHint(null);
+      }
+      return { ...s, files: next };
+    });
   };
 
   const resetForm = () => {
@@ -376,11 +393,19 @@ export default function App() {
                     onReplaceFiles={(files) => setEditExtra((s) => ({ ...s, files }))}
                     onImageUrlsChange={(imageUrls) => setEditExtra((s) => ({ ...s, imageUrls }))}
                   />
+                  {editUploadHint && (
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-950">
+                      {editUploadHint}
+                    </p>
+                  )}
                   <CheckboxRow
                     checked={editExtra.useMultipart}
-                    onCheckedChange={(v) => setEditExtra((s) => ({ ...s, useMultipart: v }))}
+                    onCheckedChange={(v) => {
+                      setEditExtra((s) => ({ ...s, useMultipart: v }));
+                      if (v) setEditUploadHint(null);
+                    }}
                   >
-                    大文件直传（multipart，仅本地上传）
+                    大文件直传（multipart，仅本地上传；手机/ GitHub Pages 推荐）
                   </CheckboxRow>
                 </div>
               )}

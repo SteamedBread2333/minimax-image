@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   buildEditBody,
+  buildEditRequestPreview,
   buildGenerationBody,
   checkHealth,
   type HealthInfo,
@@ -94,13 +95,16 @@ export default function App() {
     if (tab === "generate") {
       return JSON.stringify(buildGenerationBody(params), null, 2);
     }
-    const editParams: EditParams = {
-      ...params,
-      imageUrls: editExtra.imageUrls.split("\n").filter((l) => l.trim()),
-      useMultipart: editExtra.useMultipart,
-    };
-    return JSON.stringify(buildEditBody(editParams), null, 2);
-  }, [tab, params, editExtra.imageUrls, editExtra.useMultipart]);
+    return JSON.stringify(
+      buildEditRequestPreview(params, {
+        files: editExtra.files,
+        imageUrlsText: editExtra.imageUrls,
+        useMultipart: editExtra.useMultipart,
+      }),
+      null,
+      2
+    );
+  }, [tab, params, editExtra.files, editExtra.imageUrls, editExtra.useMultipart]);
 
   const applyResponse = useCallback((data: ApiResponse): boolean => {
     setRawResponse(JSON.stringify(data, null, 2));

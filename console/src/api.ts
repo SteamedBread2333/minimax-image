@@ -225,4 +225,38 @@ export async function checkHealth(): Promise<HealthInfo> {
   };
 }
 
+/** 表单「请求 JSON」预览：本地上传不会在旧逻辑里出现，这里用占位说明实际会传的 images */
+export function buildEditRequestPreview(
+  params: GenerationParams,
+  opts: { files: File[]; imageUrlsText: string; useMultipart: boolean }
+): Record<string, unknown> {
+  const base = buildGenerationBody({ ...params, disable_prompt_enhanced: false });
+  delete base.disable_prompt_enhanced;
+
+  if (opts.useMultipart) {
+    return {
+      ...base,
+      _note: "实际请求为 multipart/form-data，参考图在 image[] 字段",
+      "image[]": opts.files.map(
+        (f, i) => `图${i + 1}: ${f.name}（${(f.size / 1024).toFixed(0)} KB）`
+      ),
+    };
+  }
+
+  const urlLines = opts.imageUrlsText
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const images: { image_url: string }[] = [];
+
+  opts.files.forEach((f, i) => {
+    images.push({
+      image_url: `〈本地上传 图${i + 1}: ${f.name}，${(f.size / 1024).toFixed(0)} KB；提交时填入 data URI〉`,
+    });
+  });
+  urlLines.forEach((u) => images.push({ image_url: u }));
+
+  return { ...base, images };
+}
+
 export { buildGenerationBody, buildEditBody };

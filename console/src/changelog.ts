@@ -7,6 +7,15 @@ export type ChangelogEntry = {
 /** 页面「更新记录」弹框内容（按时间倒序） */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2025-12-30",
+    title: "表单 UI",
+    items: [
+      "参考官网布局：模型选择、提示词区、参数设置分区与分段控件",
+      "分辨率 1K/2K/4K、输出格式分段选择，高级设置折叠摘要",
+      "「来点灵感」示例提示词；提示词增强开关",
+    ],
+  },
+  {
     date: "2025-11-13",
     title: "纯前端落库",
     items: [

@@ -49,7 +49,7 @@ export function ReferenceImagesEditor({
 
   return (
     <FormStack className="gap-5">
-      <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs leading-relaxed text-neutral-600">
+      <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-xs leading-relaxed text-neutral-600">
         <p className="font-medium text-neutral-800">如何组织参考图</p>
         <ul className="mt-1 list-inside list-disc space-y-0.5">
           <li>

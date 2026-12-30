@@ -1,55 +1,49 @@
+import { Lightbulb, RotateCcw } from "lucide-react";
+import { useMemo } from "react";
 import type { GenerationParams } from "./types";
 import {
   AREAS,
   ASPECT_RATIOS,
-  MODELS,
   OUTPUT_FORMATS,
   RESPONSE_FORMATS,
 } from "./types";
 import {
-  AREA_LABELS,
   AREA_LABELS_FULL,
-  MODEL_LABELS,
-  MODEL_LABELS_FULL,
   OUTPUT_FORMAT_LABELS,
-  OUTPUT_FORMAT_LABELS_FULL,
   RATIO_LABELS,
   RATIO_LABELS_FULL,
   RESPONSE_FORMAT_LABELS,
   RESPONSE_FORMAT_LABELS_FULL,
 } from "./paramLabels";
-import { FormField, FormGroup, FormInput, FormStack, FormTextarea } from "./components/FormField";
+import { randomInspiration } from "./inspirationPrompts";
+import { FormInput, FormTextarea } from "./components/FormField";
 import { FormSelect, type SelectOption } from "./components/FormSelect";
+import {
+  FormSection,
+  FormSettingRow,
+  SwitchRow,
+} from "./components/FormSettingRow";
 import { CheckboxRow } from "./components/CheckboxRow";
+import { Button } from "./components/ui/button";
+import { SegmentedControl } from "./components/ui/segmented-control";
 import { Slider } from "./components/ui/slider";
-
 type Props = {
   params: GenerationParams;
   onChange: (next: GenerationParams) => void;
   showPromptEnhance?: boolean;
 };
 
-const modelOptions: SelectOption<GenerationParams["model"]>[] = MODELS.map((m) => ({
-  value: m,
-  label: MODEL_LABELS[m] ?? m,
-  description: MODEL_LABELS_FULL[m],
+const outputFormatOptions = OUTPUT_FORMATS.filter((f) => f !== "jpg").map((f) => ({
+  value: f as GenerationParams["output_format"],
+  label: OUTPUT_FORMAT_LABELS[f] ?? f.toUpperCase(),
 }));
 
-const outputFormatOptions: SelectOption<GenerationParams["output_format"]>[] = OUTPUT_FORMATS.filter(
-  (f) => f !== "jpg"
-).map((f) => ({
-  value: f,
-  label: OUTPUT_FORMAT_LABELS[f] ?? f,
-  description: OUTPUT_FORMAT_LABELS_FULL[f],
-}));
-
-const responseFormatOptions: SelectOption<GenerationParams["response_format"]>[] = RESPONSE_FORMATS.map(
-  (f) => ({
+const responseFormatOptions: SelectOption<GenerationParams["response_format"]>[] =
+  RESPONSE_FORMATS.map((f) => ({
     value: f,
     label: RESPONSE_FORMAT_LABELS[f] ?? f,
     description: RESPONSE_FORMAT_LABELS_FULL[f],
-  })
-);
+  }));
 
 const ratioOptions: SelectOption[] = ASPECT_RATIOS.map((r) => ({
   value: r,
@@ -57,15 +51,19 @@ const ratioOptions: SelectOption[] = ASPECT_RATIOS.map((r) => ({
   description: RATIO_LABELS_FULL[r],
 }));
 
-const areaOptions: SelectOption<GenerationParams["area"]>[] = AREAS.map((a) => ({
-  value: a,
-  label: AREA_LABELS[a] ?? a,
-  description: AREA_LABELS_FULL[a],
-}));
+const countOptions: SelectOption[] = Array.from({ length: 10 }, (_, i) => {
+  const n = String(i + 1);
+  return { value: n, label: n };
+});
 
 function clampCount(n: number): number {
   if (Number.isNaN(n)) return 1;
   return Math.min(10, Math.max(1, Math.round(n)));
+}
+
+function clampQuality(n: number): number {
+  if (Number.isNaN(n)) return 95;
+  return Math.min(100, Math.max(0, Math.round(n)));
 }
 
 export function ParamFields({ params, onChange, showPromptEnhance = true }: Props) {
@@ -84,48 +82,88 @@ export function ParamFields({ params, onChange, showPromptEnhance = true }: Prop
     });
   };
 
+  const advancedSummary = useMemo(() => {
+    const fmt = OUTPUT_FORMAT_LABELS[params.output_format] ?? "JPEG";
+    const ret = params.response_format === "b64_json" ? "Base64" : "链接";
+    const enhance = showPromptEnhance && !params.disable_prompt_enhanced ? "增强开" : "增强关";
+    return `${fmt} · ${ret} · ${enhance}`;
+  }, [params.output_format, params.response_format, params.disable_prompt_enhanced, showPromptEnhance]);
+
   return (
-    <FormStack>
-      <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5 text-sm leading-relaxed text-neutral-600">
-        填写<strong className="font-medium text-neutral-900">画面描述</strong>后即可生成，其余项有默认值。
-      </p>
+    <div className="flex flex-col gap-6">
+      {/* 提示词 */}
+      <section>
+        <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+          <h3 className="text-sm font-semibold text-neutral-900">提示词</h3>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 text-xs text-neutral-600"
+              onClick={() => set("prompt", "")}
+              title="清空"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              清空
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 text-xs text-neutral-600"
+              onClick={() => set("prompt", randomInspiration())}
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              来点灵感
+            </Button>
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50/50">
+          <FormTextarea
+            value={params.prompt}
+            onChange={(e) => set("prompt", e.target.value)}
+            placeholder="描述主体、风格、光线与构图。图片编辑时请用「图 1、图 2」说明参考图用途。"
+            maxLength={32000}
+            rows={5}
+            className="min-h-[120px] resize-y border-0 bg-transparent shadow-none focus-visible:ring-0 sm:min-h-[140px]"
+          />
+          {showPromptEnhance && (
+            <div className="flex items-center justify-between gap-3 border-t border-neutral-200/80 bg-white px-4 py-2.5">
+              <span className="text-sm font-medium text-neutral-800">提示词增强</span>
+              <PromptEnhanceSwitch
+                checked={!params.disable_prompt_enhanced}
+                onCheckedChange={(on) => set("disable_prompt_enhanced", !on)}
+              />
+            </div>
+          )}
+        </div>
+      </section>
 
-      <FormField label="生成模式" hint="不确定选标准版。">
-        <FormSelect
-          value={params.model}
-          onValueChange={(v) => set("model", v)}
-          options={modelOptions}
-        />
-      </FormField>
-
-      <FormField
-        label="画面描述"
-        hint="说明主体、风格、光线。支持中英文。"
-      >
-        <FormTextarea
-          value={params.prompt}
-          onChange={(e) => set("prompt", e.target.value)}
-          placeholder="描述你想生成的画面…"
-          maxLength={32000}
-          rows={6}
-          className="min-h-[140px] resize-y"
-        />
-      </FormField>
-
-      <FormGroup className="gap-3">
-        <CheckboxRow
-          checked={useCustomPixels}
-          onCheckedChange={(on) =>
-            onChange({ ...params, size: on ? "2720x1536" : "auto" })
-          }
-        >
-          自定义像素宽高（一般用「画面形状 + 清晰度」即可）
-        </CheckboxRow>
+      {/* 参数设置 */}
+      <FormSection title="参数设置">
+        <FormSettingRow label="画面比例" hint={RATIO_LABELS_FULL[params.aspect_ratio]}>
+          <FormSelect
+            value={params.aspect_ratio}
+            onValueChange={(v) => set("aspect_ratio", v)}
+            options={ratioOptions}
+            placeholder="比例"
+          />
+        </FormSettingRow>
 
         {!useCustomPixels ? (
-          <RatioAreaFields params={params} set={set} />
+          <FormSettingRow label="分辨率档位" hint={AREA_LABELS_FULL[params.area]}>
+            <SegmentedControl
+              value={params.area}
+              onValueChange={(v) => set("area", v)}
+              options={AREAS.map((a) => ({
+                value: a,
+                label: a,
+              }))}
+            />
+          </FormSettingRow>
         ) : (
-          <FormField label="宽高（像素）" hint="例如 1920x1080">
+          <FormSettingRow label="宽高（像素）" hint="例如 2720x1536" controlClassName="sm:max-w-none">
             <FormInput
               value={params.size}
               onChange={(e) => set("size", e.target.value)}
@@ -134,116 +172,126 @@ export function ParamFields({ params, onChange, showPromptEnhance = true }: Prop
               inputMode="text"
               autoComplete="off"
             />
-          </FormField>
+          </FormSettingRow>
         )}
-      </FormGroup>
 
-      <FormField label="生成数量" hint="1～10 张，同一段描述可出多张。">
-        <FormInput
-          type="number"
-          min={1}
-          max={10}
-          step={1}
-          value={params.n}
-          onChange={(e) => {
-            const next = clampCount(Number(e.target.value));
-            set("n", next);
-          }}
-          onBlur={(e) => set("n", clampCount(Number(e.target.value)))}
-          className="w-full max-w-[8rem]"
-        />
-      </FormField>
+        <FormSettingRow label="生成数量" hint="同一段描述可生成多张">
+          <FormSelect
+            value={String(params.n)}
+            onValueChange={(v) => set("n", clampCount(Number(v)))}
+            options={countOptions}
+          />
+        </FormSettingRow>
 
-      {params.n > 1 && (
-        <CheckboxRow checked={params.stream} onCheckedChange={setStream}>
-          边生成边显示（多张时）
-        </CheckboxRow>
-      )}
-
-      <details className="rounded-md border border-neutral-200 px-4 py-3.5 text-sm">
-        <summary className="cursor-pointer select-none font-medium text-neutral-800">高级选项</summary>
-        <div className="mt-3 flex flex-col gap-5 border-t border-neutral-100 pt-4">
-          {showPromptEnhance && (
-            <CheckboxRow
-              checked={params.disable_prompt_enhanced}
-              onCheckedChange={(v) => set("disable_prompt_enhanced", v)}
-            >
-              关闭自动优化描述
+        {params.n > 1 && (
+          <div className="border-t border-neutral-100 px-4 py-3">
+            <CheckboxRow checked={params.stream} onCheckedChange={setStream}>
+              边生成边显示（多张时）
             </CheckboxRow>
-          )}
+          </div>
+        )}
+      </FormSection>
 
-          <FormGroup>
-            <FormField label="输出格式">
-              <FormSelect
-                value={params.output_format}
-                onValueChange={(v) => set("output_format", v)}
-                options={outputFormatOptions}
-              />
-            </FormField>
-            <FormField
-              label="返回方式"
-              hint="要稳定写入本机历史并离线看图，请选 Base64；选链接时可能只存外链（约 24h）。"
-            >
-              <FormSelect
-                value={params.response_format}
-                disabled={params.stream}
-                onValueChange={(v) => set("response_format", v)}
-                options={responseFormatOptions}
-              />
-            </FormField>
-          </FormGroup>
+      {/* 高级设置 */}
+      <details className="group overflow-hidden rounded-xl border border-neutral-200 bg-white">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 text-sm font-medium text-neutral-900 [&::-webkit-details-marker]:hidden">
+          <span>高级设置</span>
+          <span className="truncate text-xs font-normal text-neutral-500">{advancedSummary}</span>
+        </summary>
+        <div className="border-t border-neutral-100">
+          <SwitchRow
+            label="自定义像素宽高"
+            hint="关闭时使用「画面比例 + 分辨率档位」"
+            checked={useCustomPixels}
+            onCheckedChange={(on) =>
+              onChange({ ...params, size: on ? "2720x1536" : "auto" })
+            }
+          />
 
-          <FormField label={`压缩质量 ${params.output_compression}`}>
+          <FormSettingRow label="输出格式">
+            <SegmentedControl
+              value={params.output_format}
+              onValueChange={(v) => set("output_format", v)}
+              options={outputFormatOptions}
+              size="sm"
+            />
+          </FormSettingRow>
+
+          <FormSettingRow
+            label="返回方式"
+            hint="本机历史推荐 Base64"
+            controlClassName="sm:max-w-none"
+          >
+            <FormSelect
+              value={params.response_format}
+              disabled={params.stream}
+              onValueChange={(v) => set("response_format", v)}
+              options={responseFormatOptions}
+            />
+          </FormSettingRow>
+
+          <div className="border-b border-neutral-100 px-4 py-3 last:border-b-0">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-neutral-900">压缩质量</p>
+              <FormInput
+                type="number"
+                min={0}
+                max={100}
+                value={params.output_compression}
+                onChange={(e) =>
+                  set("output_compression", clampQuality(Number(e.target.value)))
+                }
+                onBlur={(e) =>
+                  set("output_compression", clampQuality(Number(e.target.value)))
+                }
+                className="h-9 w-14 shrink-0 px-2 text-center font-mono text-sm"
+              />
+            </div>
             <Slider
               min={0}
               max={100}
               step={1}
               value={[params.output_compression]}
               onValueChange={([v]) => set("output_compression", v)}
-              className="py-1"
+              className="mt-3"
             />
-          </FormField>
+          </div>
 
           {params.n <= 1 && (
-            <CheckboxRow checked={params.stream} onCheckedChange={setStream}>
-              流式返回（SSE）
-            </CheckboxRow>
+            <div className="px-4 py-3">
+              <CheckboxRow checked={params.stream} onCheckedChange={setStream}>
+                流式返回（SSE）
+              </CheckboxRow>
+            </div>
           )}
         </div>
       </details>
-    </FormStack>
+    </div>
   );
 }
 
-function RatioAreaFields({
-  params,
-  set,
+function PromptEnhanceSwitch({
+  checked,
+  onCheckedChange,
 }: {
-  params: GenerationParams;
-  set: <K extends keyof GenerationParams>(key: K, value: GenerationParams[K]) => void;
+  checked: boolean;
+  onCheckedChange: (v: boolean) => void;
 }) {
   return (
-    <FormGroup>
-      <FormField
-        label="画面形状"
-        hint={RATIO_LABELS_FULL[params.aspect_ratio] ?? "选择输出宽高比"}
-      >
-        <FormSelect
-          value={params.aspect_ratio}
-          onValueChange={(v) => set("aspect_ratio", v)}
-          options={ratioOptions}
-        />
-      </FormField>
-      <FormField
-        label="清晰度"
-        hint={AREA_LABELS_FULL[params.area] ?? "越高越慢、占用额度越多"}
-      >
-        <FormSelect
-          value={params.area}
-          onValueChange={(v) => set("area", v)}
-          options={areaOptions}
-        />
-      </FormField>
-    </FormGroup>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onCheckedChange(!checked)}
+      className={`relative inline-flex h-7 w-12 shrink-0 rounded-full transition-colors ${
+        checked ? "bg-neutral-900" : "bg-neutral-200"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
+          checked ? "translate-x-5" : ""
+        }`}
+      />
+    </button>
   );
 }

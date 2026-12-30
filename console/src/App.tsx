@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   buildEditBody,
@@ -22,6 +22,7 @@ import { Button } from "./components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { ImagePreviewDialog } from "./ImagePreviewDialog";
+import { ModelSelector } from "./ModelSelector";
 import { ParamFields } from "./ParamFields";
 import {
   type ResultDisplaySrc,
@@ -339,7 +340,10 @@ export default function App() {
             生成中…
           </>
         ) : (
-          "开始生成"
+          <>
+            <Play className="h-4 w-4 fill-current" />
+            生成
+          </>
         )}
       </Button>
       <Button type="button" variant="outline" className="h-11 min-h-11 shrink-0" disabled={loading} onClick={resetForm}>
@@ -364,20 +368,22 @@ export default function App() {
 
         <ApiKeyPanel onSaved={refreshHealth} />
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "generate" | "edit")} className="mb-5 sm:mb-6">
-          <TabsList className="w-full">
-            <TabsTrigger value="generate">文生图</TabsTrigger>
-            <TabsTrigger value="edit">图片编辑</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="mb-5 space-y-4 sm:mb-6">
+          <ModelSelector
+            value={params.model}
+            onValueChange={(model) => setParams((p) => ({ ...p, model }))}
+          />
+          <Tabs value={tab} onValueChange={(v) => setTab(v as "generate" | "edit")}>
+            <TabsList className="w-full">
+              <TabsTrigger value="generate">文生图</TabsTrigger>
+              <TabsTrigger value="edit">图片编辑</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
 
         <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12 lg:items-start lg:gap-5">
-          <Card className="min-w-0 lg:col-span-4">
-            <CardHeader>
-              <CardTitle>{tab === "generate" ? "生成设置" : "编辑设置"}</CardTitle>
-              <CardDescription>填写后点击底部「开始生成」</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-6">
+          <Card className="min-w-0 border-neutral-200 shadow-sm lg:col-span-4">
+            <CardContent className="flex flex-col gap-6 pt-5">
               <ParamFields
                 params={params}
                 onChange={setParams}
